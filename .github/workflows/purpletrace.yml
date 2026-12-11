@@ -1,0 +1,33 @@
+name: PurpleTrace example
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  example-exercise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Analyze synthetic exercise telemetry
+        id: purpletrace
+        uses: ./
+        with:
+          scenario: examples/exercise.json
+          events: |
+            examples/events.jsonl
+            examples/alerts.jsonl
+          deduplicate: "true"
+          min-step-coverage: "0.8"
+          report-path: purpletrace-report.md
+      - name: Show action outputs
+        run: |
+          echo "Ordered step coverage: ${{ steps.purpletrace.outputs.step-coverage }}"
+          echo "Raw signal coverage: ${{ steps.purpletrace.outputs.observed-step-coverage }}"
+          echo "Complete chains: ${{ steps.purpletrace.outputs.complete-chains }}"

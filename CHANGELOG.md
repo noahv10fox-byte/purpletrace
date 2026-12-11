@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.4.0
+
+- Add deterministic regression, security, CLI, renderer, and parser mutation tests with a Python-version CI matrix.
+- Reject duplicate JSON keys, excessive nesting, non-finite numbers, invalid matcher shapes, and overflowing timestamps with controlled errors.
+- Strip terminal control and bidirectional characters from CLI output; protect Markdown table structure and multiline GitHub Action outputs.
+- Treat equal-time events from separate files as ambiguous when evaluating step order.
+- Add an optional reproducible video-tour renderer and publishable demo artifact.
+
+## 0.3.0
+
+- Make reports private by default by storing event references instead of event bodies.
+- Add opt-in redacted JSON evidence for local analysis.
+- Bound scenario size, event count, decompressed input size, line size, matcher work, and regex work.
+- Restrict regex syntax to a small, safer subset and mask external absolute paths in reports.
+- Add a JSON Schema for exercise scenario authoring.
+
+## 0.2.0
+
+- Merge multiple JSONL and gzip-compressed JSONL sources chronologically, with opt-in exact-event deduplication.
+- Separate raw signal coverage from valid ordered-chain coverage and show candidate evidence for uncorrelated stages.
+- Cache parsed event timestamps, validate matcher fields and operators up front, and expose machine-readable metrics.
+- Generate Markdown and JSON in one evaluation; extend the GitHub Action with multi-file inputs and coverage outputs.
+
+## 0.1.0
+
+- Add scenario validation and ordered, time-bounded event correlation.
+- Add entity binding, evidence references, likely gap diagnoses, and credential-field redaction.
+- Add Markdown, JSON, and HTML reports plus a minimum-coverage CLI gate.
+- Add a composite GitHub Action and synthetic example workflow.

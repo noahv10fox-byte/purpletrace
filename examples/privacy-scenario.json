@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "exercise": "Synthetic privacy-reporting example",
+  "chains": [
+    {
+      "id": "alert-created",
+      "name": "Alert reaches the report",
+      "severity": "low",
+      "steps": [
+        {
+          "id": "alert",
+          "name": "Synthetic alert event",
+          "where": {"event.kind": "alert"}
+        }
+      ]
+    }
+  ]
+}

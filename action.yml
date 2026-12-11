@@ -1,0 +1,104 @@
+name: PurpleTrace detection coverage
+description: Correlate authorized exercise telemetry and publish an evidence-backed coverage report
+author: PurpleTrace contributors
+branding:
+  icon: shield
+  color: purple
+inputs:
+  scenario:
+    description: Path to the PurpleTrace scenario JSON
+    required: true
+  events:
+    description: One or more normalized JSONL or JSONL.GZ paths, one per line
+    required: true
+  deduplicate:
+    description: Discard byte-equivalent event objects across input files
+    required: false
+    default: "false"
+  max-events:
+    description: Maximum event records to read across all inputs
+    required: false
+    default: "250000"
+  max-input-bytes:
+    description: Maximum total uncompressed input bytes
+    required: false
+    default: "268435456"
+  max-line-bytes:
+    description: Maximum bytes accepted on a single input line
+    required: false
+    default: "1048576"
+  max-matcher-evaluations:
+    description: Maximum planned field comparisons
+    required: false
+    default: "25000000"
+  max-regex-evaluations:
+    description: Maximum planned regex operations
+    required: false
+    default: "25000"
+  min-step-coverage:
+    description: Fail the step when ordered step coverage is below this value (0 to 1)
+    required: false
+    default: "0"
+  report-path:
+    description: Markdown report output path
+    required: false
+    default: purpletrace-report.md
+outputs:
+  step-coverage:
+    description: Ordered step coverage as a fraction from 0 to 1
+    value: ${{ steps.evaluate.outputs.step_coverage }}
+  complete-chains:
+    description: Number of fully detected scenario chains
+    value: ${{ steps.evaluate.outputs.complete_chains }}
+  observed-step-coverage:
+    description: Fraction of steps with any matching signal, regardless of chain order
+    value: ${{ steps.evaluate.outputs.observed_step_coverage }}
+  report-path:
+    description: Path to the generated Markdown report
+    value: ${{ steps.evaluate.outputs.report_path }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+    - name: Install PurpleTrace
+      shell: pwsh
+      run: python -m pip install "$env:GITHUB_ACTION_PATH"
+    - name: Analyze telemetry and publish report
+      id: evaluate
+      shell: pwsh
+      env:
+        PURPLETRACE_SCENARIO: ${{ inputs.scenario }}
+        PURPLETRACE_EVENTS: ${{ inputs.events }}
+        PURPLETRACE_DEDUPLICATE: ${{ inputs.deduplicate }}
+        PURPLETRACE_MAX_EVENTS: ${{ inputs.max-events }}
+        PURPLETRACE_MAX_INPUT_BYTES: ${{ inputs.max-input-bytes }}
+        PURPLETRACE_MAX_LINE_BYTES: ${{ inputs.max-line-bytes }}
+        PURPLETRACE_MAX_MATCHER_EVALUATIONS: ${{ inputs.max-matcher-evaluations }}
+        PURPLETRACE_MAX_REGEX_EVALUATIONS: ${{ inputs.max-regex-evaluations }}
+        PURPLETRACE_THRESHOLD: ${{ inputs.min-step-coverage }}
+        PURPLETRACE_REPORT: ${{ inputs.report-path }}
+      run: |
+        $jsonPath = Join-Path $env:RUNNER_TEMP 'purpletrace-report.json'
+        $eventPaths = @($env:PURPLETRACE_EVENTS -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($eventPaths.Count -eq 0) { throw 'At least one telemetry file is required' }
+        $arguments = @('evaluate', '--scenario', $env:PURPLETRACE_SCENARIO, '--events') + $eventPaths + @('--format', 'markdown', '--output', $env:PURPLETRACE_REPORT, '--json-output', $jsonPath, '--max-events', $env:PURPLETRACE_MAX_EVENTS, '--max-input-bytes', $env:PURPLETRACE_MAX_INPUT_BYTES, '--max-line-bytes', $env:PURPLETRACE_MAX_LINE_BYTES, '--max-matcher-evaluations', $env:PURPLETRACE_MAX_MATCHER_EVALUATIONS, '--max-regex-evaluations', $env:PURPLETRACE_MAX_REGEX_EVALUATIONS)
+        if ($env:PURPLETRACE_DEDUPLICATE -eq 'true') { $arguments += '--deduplicate' }
+        & purpletrace @arguments
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Get-Content -Raw $env:PURPLETRACE_REPORT | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+        $report = Get-Content -Raw $jsonPath | ConvertFrom-Json
+        "step_coverage=$($report.step_coverage)" | Add-Content -Path $env:GITHUB_OUTPUT
+        "observed_step_coverage=$($report.observed_step_coverage)" | Add-Content -Path $env:GITHUB_OUTPUT
+        "complete_chains=$($report.complete_chains)" | Add-Content -Path $env:GITHUB_OUTPUT
+        $outputDelimiter = [guid]::NewGuid().ToString()
+        "report_path<<$outputDelimiter" | Add-Content -Path $env:GITHUB_OUTPUT
+        $env:PURPLETRACE_REPORT | Add-Content -Path $env:GITHUB_OUTPUT
+        $outputDelimiter | Add-Content -Path $env:GITHUB_OUTPUT
+        $threshold = [double]::Parse($env:PURPLETRACE_THRESHOLD, [Globalization.CultureInfo]::InvariantCulture)
+        if ([double]::IsNaN($threshold) -or [double]::IsInfinity($threshold) -or $threshold -lt 0 -or $threshold -gt 1) { throw 'min-step-coverage must be a finite number between 0 and 1' }
+        if ([double]$report.step_coverage -lt $threshold) {
+          throw "Coverage policy failed: $($report.step_coverage) is below required $threshold"
+        }

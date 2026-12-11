@@ -1,0 +1,4 @@
+{"@timestamp":"2026-01-15T10:00:00Z","event":{"category":"process","action":"lsass-access"},"host":{"name":"ws-042"},"user":{"name":"analyst-demo"},"process":{"name":"example-tool.exe"},"event_id":"evt-1001"}
+{"@timestamp":"2026-01-15T10:00:20Z","event":{"category":"configuration","action":"service-install"},"host":{"name":"ws-042"},"user":{"name":"analyst-demo"},"service":{"name":"ExampleSvc"},"event_id":"evt-1002"}
+{"@timestamp":"2026-01-15T10:01:05Z","event":{"kind":"alert"},"host":{"name":"ws-042"},"user":{"name":"analyst-demo"},"rule":{"name":"Credential access followed by service install","tags":["attack.t1003"]},"event_id":"evt-1003"}
+{"@timestamp":"2026-01-15T10:03:00Z","event":{"category":"process"},"host":{"name":"ws-042"},"user":{"name":"analyst-demo"},"process":{"name":"powershell.exe"},"event_id":"evt-1004"}

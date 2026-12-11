@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "exercise": "Windows credential access and persistence tabletop (synthetic data)",
+  "chains": [
+    {
+      "id": "credential-to-persistence",
+      "name": "Credential access followed by persistence",
+      "technique_id": "T1003",
+      "tactic": "credential-access",
+      "severity": "high",
+      "correlate_by": ["host.name", "user.name"],
+      "max_gap_seconds": 900,
+      "recommendation": "Review credential-access telemetry and confirm the alerting path reaches the on-call queue.",
+      "steps": [
+        {
+          "id": "credential-access",
+          "name": "Credential access signal",
+          "where": {
+            "event.category": "process",
+            "event.action": { "op": "in", "value": ["credential-access", "lsass-access"] },
+            "host.name": { "op": "exists", "value": true }
+          }
+        },
+        {
+          "id": "persistence",
+          "name": "Persistence signal on same host and user",
+          "where": {
+            "event.category": "configuration",
+            "event.action": { "op": "in", "value": ["service-install", "scheduled-task-create"] }
+          }
+        },
+        {
+          "id": "alert",
+          "name": "Incident alert emitted",
+          "where": {
+            "event.kind": "alert",
+            "rule.name": { "op": "contains", "value": "credential" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "suspicious-script",
+      "name": "Suspicious script execution alert",
+      "technique_id": "T1059.001",
+      "tactic": "execution",
+      "severity": "medium",
+      "correlate_by": ["host.name"],
+      "max_gap_seconds": 600,
+      "recommendation": "Check script-block logging coverage and detection routing for the affected endpoint group.",
+      "steps": [
+        {
+          "id": "script-event",
+          "name": "Script interpreter event",
+          "where": {
+            "event.category": "process",
+            "process.name": { "op": "in", "value": ["powershell.exe", "pwsh.exe"] }
+          }
+        },
+        {
+          "id": "script-alert",
+          "name": "Endpoint alert emitted",
+          "where": {
+            "event.kind": "alert",
+            "rule.tags": { "op": "contains", "value": "attack.t1059.001" }
+          }
+        }
+      ]
+    }
+  ]
+}
