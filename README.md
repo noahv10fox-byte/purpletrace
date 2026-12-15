@@ -6,7 +6,7 @@ PurpleTrace takes a declared exercise scenario and normalized event records, the
 
 PurpleTrace is an offline analysis tool. It never launches attack simulations, connects to a SIEM, or changes a system. Use synthetic data or telemetry from exercises you are authorized to review.
 
-_Version: 0.5.0_
+_Version: 0.6.0_
 
 ## Why it is useful
 
@@ -71,7 +71,7 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: OWNER/purpletrace@v0.5.0
+  - uses: OWNER/purpletrace@v0.6.0
     id: purpletrace
     with:
       scenario: security/exercise.json
@@ -86,7 +86,7 @@ steps:
     run: echo "${{ steps.purpletrace.outputs.step-coverage }}"
 ```
 
-Replace `OWNER/purpletrace@v0.5.0` with the published repository and release tag. The action reference at the repository root is also exercised by [the synthetic example workflow](.github/workflows/purpletrace.yml). Pin the PurpleTrace reference to a full commit SHA in production workflows too.
+Replace `OWNER/purpletrace@v0.6.0` with the published repository and release tag. The action reference at the repository root is also exercised by [the synthetic example workflow](.github/workflows/purpletrace.yml). Pin the PurpleTrace reference to a full commit SHA in production workflows too.
 
 ## Inputs
 
@@ -205,11 +205,45 @@ Regressed: yes
 `current`, `coverage_delta`, `regressions`, `improvements`, `changed`, `added`,
 `removed`, `unchanged` and `regressed`.
 
+`--markdown` prints a Markdown summary for pull request comments, with the same
+exit codes. It is mutually exclusive with `--json`; combining both exits 2.
+
+```console
+$ purpletrace compare baseline.json current.json --markdown
+# PurpleTrace compare
+
+- **Baseline:** Windows credential access and persistence tabletop (synthetic data) (2 chains, 80.0% ordered coverage)
+- **Current:** Windows credential access and persistence tabletop (synthetic data) (2 chains, 0.0% ordered coverage)
+- **Coverage change:** -80.0%
+- **Complete chains:** 1 -> 0
+- **Regressed:** yes
+
+## Regressions (2)
+
+| Chain | Name | Status | Steps | Lost steps | Gained steps |
+| --- | --- | --- | --- | --- | --- |
+| `credential-to-persistence` | Credential access followed by persistence | detected -> missing | 3 -> 0 of 3 | `alert`, `credential-access`, `persistence` | — |
+| `suspicious-script` | Suspicious script execution alert | partial -> missing | 1 -> 0 of 2 | `script-event` | — |
+
+## Unchanged chains
+
+0
+```
+
+The Markdown output shows Regressions, Improvements, Changed steps, Added
+chains and Removed chains only when those lists are non-empty, and always ends
+with Unchanged chains. Tabular sections use columns `Chain`, `Name`, `Status`,
+`Steps`, `Lost steps` and `Gained steps`; an empty lost/gained list is `—`.
+
 Limits: chains are matched by `id`. A regression is a lower chain status
 (`missing` < `partial` < `detected`) or fewer detected steps. A chain whose
 detected steps changed without a count or status change is listed under
 `changed` and does not fail the command. Reports must be PurpleTrace JSON with
-`schema_version: 1` and at most 8 MiB each.
+`schema_version: 1` and at most 8 MiB each. The Markdown renderer is a display
+format only: it strips control and bidirectional characters, escapes
+Markdown syntax in exercise and chain names, and wraps chain and step IDs in
+inline code so values such as `|` or backticks cannot break tables. JSON fields
+and `schema_version` are unchanged.
 
 ## Project layout
 

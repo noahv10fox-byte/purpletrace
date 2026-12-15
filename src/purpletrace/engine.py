@@ -61,8 +61,12 @@ def load_json(path: str | Path, max_bytes: int = 2 * 1024 * 1024) -> dict[str, A
     if len(raw) > max_bytes:
         raise InputError(f"scenario file exceeds the {max_bytes}-byte limit")
     try:
-        value = json.loads(text, parse_constant=_reject_json_constant, parse_float=_parse_finite_float,
-                           object_pairs_hook=_unique_json_object)
+        value = json.loads(
+            text,
+            parse_constant=_reject_json_constant,
+            parse_float=_parse_finite_float,
+            object_pairs_hook=_unique_json_object,
+        )
     except (json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise InputError(f"cannot read JSON file {path}: {exc}") from exc
     if not isinstance(value, dict):
@@ -78,8 +82,11 @@ def load_events(
     max_input_bytes: int = 256 * 1024 * 1024,
     max_line_bytes: int = 1024 * 1024,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    for label, value in (("max_events", max_events), ("max_input_bytes", max_input_bytes),
-                         ("max_line_bytes", max_line_bytes)):
+    for label, value in (
+        ("max_events", max_events),
+        ("max_input_bytes", max_input_bytes),
+        ("max_line_bytes", max_line_bytes),
+    ):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
             raise InputError(f"{label} must be a positive integer")
     if isinstance(paths, (str, Path)):
@@ -116,7 +123,9 @@ def load_events(
                     try:
                         line = raw_line.decode("utf-8-sig" if line_number == 1 else "utf-8")
                     except UnicodeDecodeError as exc:
-                        raise InputError(f"{label}:{line_number}: input is not valid UTF-8") from exc
+                        raise InputError(
+                            f"{label}:{line_number}: input is not valid UTF-8"
+                        ) from exc
                     if not line.strip() or line.lstrip().startswith("#"):
                         continue
                     parsed_events += 1
@@ -124,7 +133,9 @@ def load_events(
                         raise InputError(f"input exceeds the {max_events}-event limit")
                     try:
                         event = json.loads(
-                            line, parse_constant=_reject_json_constant, parse_float=_parse_finite_float,
+                            line,
+                            parse_constant=_reject_json_constant,
+                            parse_float=_parse_finite_float,
                             object_pairs_hook=_unique_json_object,
                         )
                         _validate_json_depth(event, f"{label}:{line_number}")
@@ -149,7 +160,9 @@ def load_events(
                         "line": line_number,
                         "source": label,
                         "time": parsed_time.isoformat(),
-                        "epoch": (parsed_time - datetime(1970, 1, 1, tzinfo=timezone.utc)).total_seconds(),
+                        "epoch": (
+                            parsed_time - datetime(1970, 1, 1, tzinfo=timezone.utc)
+                        ).total_seconds(),
                     }
                     events.append(event)
         except (OSError, UnicodeDecodeError, EOFError) as exc:
@@ -230,7 +243,9 @@ def _condition(actual: Any, condition: Any, case_sensitive: bool) -> bool:
         if op == "eq":
             return _equal(actual, expected, case_sensitive)
         if op == "in":
-            return isinstance(expected, list) and any(_equal(actual, candidate, case_sensitive) for candidate in expected)
+            return isinstance(expected, list) and any(
+                _equal(actual, candidate, case_sensitive) for candidate in expected
+            )
         if op == "contains":
             if isinstance(actual, str) and isinstance(expected, str):
                 if not case_sensitive:
@@ -245,9 +260,13 @@ def _condition(actual: Any, condition: Any, case_sensitive: bool) -> bool:
             if not isinstance(actual, str) or not isinstance(expected, str):
                 return False
             if len(actual) > 4096:
-                raise InputError("regex target field exceeds 4096 characters; use a narrower field or 'contains'")
+                raise InputError(
+                    "regex target field exceeds 4096 characters; use a narrower field or 'contains'"
+                )
             try:
-                return re.search(expected, actual, 0 if case_sensitive else re.IGNORECASE) is not None
+                return (
+                    re.search(expected, actual, 0 if case_sensitive else re.IGNORECASE) is not None
+                )
             except re.error as exc:
                 raise InputError(f"invalid regex {expected!r}: {exc}") from exc
         if op in {"gt", "gte", "lt", "lte"}:
@@ -269,8 +288,12 @@ def _condition(actual: Any, condition: Any, case_sensitive: bool) -> bool:
     return _equal(actual, condition, case_sensitive)
 
 
-def event_matches(event: dict[str, Any], where: dict[str, Any], case_sensitive: bool = False) -> bool:
-    return all(_condition(get_path(event, key), value, case_sensitive) for key, value in where.items())
+def event_matches(
+    event: dict[str, Any], where: dict[str, Any], case_sensitive: bool = False
+) -> bool:
+    return all(
+        _condition(get_path(event, key), value, case_sensitive) for key, value in where.items()
+    )
 
 
 def _validate_condition(condition: Any, source: str) -> None:
@@ -285,7 +308,15 @@ def _validate_condition(condition: Any, source: str) -> None:
         raise InputError(f"{source}: matcher operator {op!r} requires a value")
     expected = condition.get("value")
     if not isinstance(op, str) or op not in {
-        "eq", "in", "contains", "regex", "exists", "gt", "gte", "lt", "lte"
+        "eq",
+        "in",
+        "contains",
+        "regex",
+        "exists",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
     }:
         raise InputError(f"{source}: unsupported matcher operator {op!r}")
     if op == "in" and not isinstance(expected, list):
@@ -297,7 +328,8 @@ def _validate_condition(condition: Any, source: str) -> None:
     if op == "exists" and type(expected) is not bool:
         raise InputError(f"{source}: 'exists' matcher value must be true or false")
     if op in {"gt", "gte", "lt", "lte"} and (
-        isinstance(expected, bool) or not isinstance(expected, (int, float))
+        isinstance(expected, bool)
+        or not isinstance(expected, (int, float))
         or (isinstance(expected, float) and not math.isfinite(expected))
     ):
         raise InputError(f"{source}: {op!r} matcher value must be numeric")
@@ -333,7 +365,9 @@ def _validate_safe_regex(pattern: str, source: str) -> None:
             position += 1
             continue
         if char in "()|":
-            raise InputError(f"{source}: regex groups and alternation are not supported; use 'in' or 'contains'")
+            raise InputError(
+                f"{source}: regex groups and alternation are not supported; use 'in' or 'contains'"
+            )
         if char in "*+?":
             variable_repeats += 1
             if variable_repeats > 1:
@@ -386,7 +420,9 @@ def validate_scenario(scenario: dict[str, Any]) -> None:
                 raise InputError(f"chain {chain['id']!r}: {label} must be a string")
         severity = chain.get("severity", "medium")
         if not isinstance(severity, str) or severity not in {"low", "medium", "high", "critical"}:
-            raise InputError(f"chain {chain['id']!r}: severity must be low, medium, high, or critical")
+            raise InputError(
+                f"chain {chain['id']!r}: severity must be low, medium, high, or critical"
+            )
         steps = chain.get("steps")
         if not isinstance(steps, list) or not steps:
             raise InputError(f"chain {chain['id']!r} must have at least one step")
@@ -397,10 +433,18 @@ def validate_scenario(scenario: dict[str, Any]) -> None:
             raise InputError("scenario cannot contain more than 1000 total steps")
         step_ids: set[str] = set()
         for step_number, step in enumerate(steps, 1):
-            if not isinstance(step, dict) or not isinstance(step.get("where"), dict) or not step["where"]:
-                raise InputError(f"every step in chain {chain['id']!r} needs a non-empty where object")
+            if (
+                not isinstance(step, dict)
+                or not isinstance(step.get("where"), dict)
+                or not step["where"]
+            ):
+                raise InputError(
+                    f"every step in chain {chain['id']!r} needs a non-empty where object"
+                )
             if len(step["where"]) > 32:
-                raise InputError(f"chain {chain['id']!r}: a step cannot contain more than 32 match fields")
+                raise InputError(
+                    f"chain {chain['id']!r}: a step cannot contain more than 32 match fields"
+                )
             for field in step.get("where", {}):
                 if not isinstance(field, str) or not field:
                     raise InputError("matcher field paths must be non-empty strings")
@@ -433,7 +477,10 @@ def _correlation_key(event: dict[str, Any], fields: list[str]) -> tuple[Any, ...
     values = tuple(get_path(event, path) for path in fields)
     if any(value is _MISSING or value is None or value == "" for value in values):
         return None
-    return tuple(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False) for value in values)
+    return tuple(
+        json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        for value in values
+    )
 
 
 def _matcher_weight(matcher: Any) -> int:
@@ -466,14 +513,18 @@ def redact(value: Any, key: str = "") -> Any:
 
 
 def _find_sequence(
-    chain: dict[str, Any], events: list[dict[str, Any]], case_sensitive: bool,
+    chain: dict[str, Any],
+    events: list[dict[str, Any]],
+    case_sensitive: bool,
     matching: list[list[int]] | None = None,
 ) -> list[int]:
     steps = chain["steps"]
     fields = chain.get("correlate_by", [])
     max_gap = float(chain.get("max_gap_seconds", 1800))
-    matching = matching or [[i for i, event in enumerate(events) if event_matches(event, step["where"], case_sensitive)]
-                            for step in steps]
+    matching = matching or [
+        [i for i, event in enumerate(events) if event_matches(event, step["where"], case_sensitive)]
+        for step in steps
+    ]
     timestamps = [event["_purpletrace"]["epoch"] for event in events]
     # Each node retains one valid prefix ending at a matching event. This dynamic
     # program avoids combinatorial backtracking on noisy, high-volume telemetry.
@@ -498,7 +549,9 @@ def _find_sequence(
                 identity = (timestamps[index], events[index]["_purpletrace"]["source"])
                 same_time_sources.setdefault(identity, []).append(index)
             grouped_previous[key] = (
-                indices, [timestamps[index] for index in indices], same_time_sources
+                indices,
+                [timestamps[index] for index in indices],
+                same_time_sources,
             )
         for current in matching[depth]:
             current_key = _correlation_key(events[current], fields) if fields else None
@@ -530,24 +583,33 @@ def _find_sequence(
 
 
 def evaluate(
-    scenario: dict[str, Any], events: list[dict[str, Any]], case_sensitive: bool = False,
+    scenario: dict[str, Any],
+    events: list[dict[str, Any]],
+    case_sensitive: bool = False,
     ingest: dict[str, Any] | None = None,
     include_redacted_events: bool = False,
     max_matcher_evaluations: int = 25_000_000,
     max_regex_evaluations: int = 250_000,
 ) -> dict[str, Any]:
     validate_scenario(scenario)
-    for label, limit in (("max_matcher_evaluations", max_matcher_evaluations),
-                         ("max_regex_evaluations", max_regex_evaluations)):
+    for label, limit in (
+        ("max_matcher_evaluations", max_matcher_evaluations),
+        ("max_regex_evaluations", max_regex_evaluations),
+    ):
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             raise InputError(f"{label} must be a positive integer")
     matcher_count = sum(
         sum(_matcher_weight(matcher) for matcher in step["where"].values())
-        for chain in scenario["chains"] for step in chain["steps"]
+        for chain in scenario["chains"]
+        for step in chain["steps"]
     )
     regex_matcher_count = sum(
-        sum(isinstance(matcher, dict) and matcher.get("op") == "regex" for matcher in step["where"].values())
-        for chain in scenario["chains"] for step in chain["steps"]
+        sum(
+            isinstance(matcher, dict) and matcher.get("op") == "regex"
+            for matcher in step["where"].values()
+        )
+        for chain in scenario["chains"]
+        for step in chain["steps"]
     )
     planned_match_evaluations = len(events) * matcher_count
     planned_regex_evaluations = len(events) * regex_matcher_count
@@ -563,8 +625,14 @@ def evaluate(
         )
     results = []
     for chain in scenario["chains"]:
-        matching = [[i for i, event in enumerate(events) if event_matches(event, step["where"], case_sensitive)]
-                    for step in chain["steps"]]
+        matching = [
+            [
+                i
+                for i, event in enumerate(events)
+                if event_matches(event, step["where"], case_sensitive)
+            ]
+            for step in chain["steps"]
+        ]
         selected = _find_sequence(chain, events, case_sensitive, matching)
         step_results = []
         observed_count = 0
@@ -593,14 +661,20 @@ def evaluate(
                         if delta <= gap:
                             key = _correlation_key(candidate, chain.get("correlate_by", []))
                             if not chain.get("correlate_by") or key == previous_key:
-                                same_source = candidate["_purpletrace"]["source"] == previous["_purpletrace"]["source"]
+                                same_source = (
+                                    candidate["_purpletrace"]["source"]
+                                    == previous["_purpletrace"]["source"]
+                                )
                                 if delta > 0 or (
-                                    same_source and candidate["_purpletrace"]["line"] > previous["_purpletrace"]["line"]
+                                    same_source
+                                    and candidate["_purpletrace"]["line"]
+                                    > previous["_purpletrace"]["line"]
                                 ):
                                     in_order.append(candidate)
                     ambiguous_tie = any(
                         candidate["_purpletrace"]["epoch"] == previous_time
-                        and candidate["_purpletrace"]["source"] != previous["_purpletrace"]["source"]
+                        and candidate["_purpletrace"]["source"]
+                        != previous["_purpletrace"]["source"]
                         and (
                             not chain.get("correlate_by")
                             or _correlation_key(candidate, chain["correlate_by"]) == previous_key
@@ -615,8 +689,10 @@ def evaluate(
                         for candidate in candidates
                     ):
                         diagnosis = "entity_mismatch"
-                    elif any(candidate["_purpletrace"]["epoch"] < previous_time
-                             for candidate in candidates):
+                    elif any(
+                        candidate["_purpletrace"]["epoch"] < previous_time
+                        for candidate in candidates
+                    ):
                         diagnosis = "event_before_previous_step"
                     else:
                         diagnosis = "outside_time_window"
@@ -629,34 +705,49 @@ def evaluate(
                 }
                 if include_redacted_events:
                     evidence["event"] = redact(event)
-            step_results.append({
-                "id": step.get("id", f"step-{position + 1}"),
-                "name": step.get("name", step.get("id", f"Step {position + 1}")),
-                "status": "detected" if event else "observed" if candidates else "missing",
-                "diagnosis": diagnosis,
-                "evidence": evidence,
-                "candidate_evidence": ({"source": candidates[0]["_purpletrace"]["source"],
-                                         "line": candidates[0]["_purpletrace"]["line"],
-                                         "timestamp": candidates[0]["_purpletrace"]["time"]}
-                                        if candidates and not event else None),
-            })
+            step_results.append(
+                {
+                    "id": step.get("id", f"step-{position + 1}"),
+                    "name": step.get("name", step.get("id", f"Step {position + 1}")),
+                    "status": "detected" if event else "observed" if candidates else "missing",
+                    "diagnosis": diagnosis,
+                    "evidence": evidence,
+                    "candidate_evidence": (
+                        {
+                            "source": candidates[0]["_purpletrace"]["source"],
+                            "line": candidates[0]["_purpletrace"]["line"],
+                            "timestamp": candidates[0]["_purpletrace"]["time"],
+                        }
+                        if candidates and not event
+                        else None
+                    ),
+                }
+            )
         hit_count = len(selected)
-        status = "detected" if hit_count == len(chain["steps"]) else "partial" if hit_count else "missing"
-        results.append({
-            "id": chain["id"],
-            "name": chain.get("name", chain["id"]),
-            "technique_id": chain.get("technique_id"),
-            "tactic": chain.get("tactic"),
-            "severity": chain.get("severity", "medium"),
-            "status": status,
-            "detected_steps": hit_count,
-            "observed_steps": observed_count,
-            "total_steps": len(chain["steps"]),
-            "coverage": round(hit_count / len(chain["steps"]), 4),
-            "observed_coverage": round(observed_count / len(chain["steps"]), 4),
-            "steps": step_results,
-            "recommendation": chain.get("recommendation"),
-        })
+        status = (
+            "detected"
+            if hit_count == len(chain["steps"])
+            else "partial"
+            if hit_count
+            else "missing"
+        )
+        results.append(
+            {
+                "id": chain["id"],
+                "name": chain.get("name", chain["id"]),
+                "technique_id": chain.get("technique_id"),
+                "tactic": chain.get("tactic"),
+                "severity": chain.get("severity", "medium"),
+                "status": status,
+                "detected_steps": hit_count,
+                "observed_steps": observed_count,
+                "total_steps": len(chain["steps"]),
+                "coverage": round(hit_count / len(chain["steps"]), 4),
+                "observed_coverage": round(observed_count / len(chain["steps"]), 4),
+                "steps": step_results,
+                "recommendation": chain.get("recommendation"),
+            }
+        )
     total_steps = sum(result["total_steps"] for result in results)
     detected_steps = sum(result["detected_steps"] for result in results)
     complete_chains = sum(result["status"] == "detected" for result in results)
@@ -682,7 +773,10 @@ def evaluate(
         "complete_chains": complete_chains,
         "step_coverage": round(detected_steps / total_steps, 4) if total_steps else 0,
         "ordered_step_coverage": round(detected_steps / total_steps, 4) if total_steps else 0,
-        "observed_step_coverage": round(sum(result["observed_steps"] for result in results) / total_steps, 4)
-        if total_steps else 0,
+        "observed_step_coverage": round(
+            sum(result["observed_steps"] for result in results) / total_steps, 4
+        )
+        if total_steps
+        else 0,
         "results": results,
     }

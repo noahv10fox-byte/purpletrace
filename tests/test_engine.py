@@ -66,11 +66,14 @@ def test_scenario_rejects_duplicate_keys_and_excessive_nesting(tmp_path):
         load_json(scenario)
 
 
-@pytest.mark.parametrize("payload,limit,message", [
-    (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n', {"max_line_bytes": 8}, "line exceeds"),
-    (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n', {"max_input_bytes": 8}, "uncompressed size"),
-    (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n' * 2, {"max_events": 1}, "event limit"),
-])
+@pytest.mark.parametrize(
+    "payload,limit,message",
+    [
+        (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n', {"max_line_bytes": 8}, "line exceeds"),
+        (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n', {"max_input_bytes": 8}, "uncompressed size"),
+        (b'{"@timestamp":"2026-01-01T00:00:00Z"}\n' * 2, {"max_events": 1}, "event limit"),
+    ],
+)
 def test_event_ingestion_enforces_resource_limits(tmp_path, payload, limit, message):
     path = tmp_path / "events.jsonl"
     path.write_bytes(payload)
@@ -98,8 +101,10 @@ def test_evaluate_requires_order_time_window_and_same_entity(tmp_path):
     )
     events, stats = load_events(events_path)
     scenario = _scenario(
-        _step("kind", "start", "start"), _step("kind", "finish", "finish"),
-        correlate_by=["host"], max_gap_seconds=5,
+        _step("kind", "start", "start"),
+        _step("kind", "finish", "finish"),
+        correlate_by=["host"],
+        max_gap_seconds=5,
     )
 
     report = evaluate(scenario, events, ingest=stats)
@@ -110,16 +115,25 @@ def test_evaluate_requires_order_time_window_and_same_entity(tmp_path):
 
 
 def test_evaluate_rejects_excessive_planned_work():
-    events = [{"kind": "x", "_purpletrace": {"epoch": index, "source": "x", "line": index + 1, "time": "t"}}
-              for index in range(2)]
+    events = [
+        {
+            "kind": "x",
+            "_purpletrace": {"epoch": index, "source": "x", "line": index + 1, "time": "t"},
+        }
+        for index in range(2)
+    ]
     scenario = _scenario(_step("kind", "x", "one"))
     with pytest.raises(InputError, match="matcher evaluations"):
         evaluate(scenario, events, max_matcher_evaluations=1)
 
 
 def test_redacted_event_export_hides_secret_fields():
-    event = {"password": "hidden", "apiKey": "hidden-too", "kind": "alert",
-             "_purpletrace": {"source": "events.jsonl", "line": 1, "time": "t", "epoch": 0}}
+    event = {
+        "password": "hidden",
+        "apiKey": "hidden-too",
+        "kind": "alert",
+        "_purpletrace": {"source": "events.jsonl", "line": 1, "time": "t", "epoch": 0},
+    }
     scenario = _scenario(_step("kind", "alert", "alert"))
 
     report = evaluate(scenario, [event], include_redacted_events=True)
@@ -130,19 +144,22 @@ def test_redacted_event_export_hides_secret_fields():
     assert "_purpletrace" not in evidence
 
 
-@pytest.mark.parametrize("actual,condition,expected", [
-    ("Alert", {"op": "eq", "value": "alert"}, True),
-    ("critical", {"op": "in", "value": ["low", "critical"]}, True),
-    ("PowerShell launched", {"op": "contains", "value": "shell"}, True),
-    (["process", "alert"], {"op": "contains", "value": "alert"}, True),
-    ("powershell.exe", {"op": "regex", "value": r"^powershell\.exe$"}, True),
-    (7, {"op": "gt", "value": 5}, True),
-    (7, {"op": "gte", "value": 7}, True),
-    (7, {"op": "lt", "value": 8}, True),
-    (7, {"op": "lte", "value": 7}, True),
-    (None, {"op": "exists", "value": False}, True),
-    ("value", {"op": "exists", "value": True}, True),
-])
+@pytest.mark.parametrize(
+    "actual,condition,expected",
+    [
+        ("Alert", {"op": "eq", "value": "alert"}, True),
+        ("critical", {"op": "in", "value": ["low", "critical"]}, True),
+        ("PowerShell launched", {"op": "contains", "value": "shell"}, True),
+        (["process", "alert"], {"op": "contains", "value": "alert"}, True),
+        ("powershell.exe", {"op": "regex", "value": r"^powershell\.exe$"}, True),
+        (7, {"op": "gt", "value": 5}, True),
+        (7, {"op": "gte", "value": 7}, True),
+        (7, {"op": "lt", "value": 8}, True),
+        (7, {"op": "lte", "value": 7}, True),
+        (None, {"op": "exists", "value": False}, True),
+        ("value", {"op": "exists", "value": True}, True),
+    ],
+)
 def test_matcher_operator_semantics(actual, condition, expected):
     assert event_matches({"field": actual}, {"field": condition}) is expected
 
@@ -164,19 +181,28 @@ def test_regex_guard_rejects_unsupported_or_malformed_patterns(pattern):
         validate_scenario(invalid)
 
 
-@pytest.mark.parametrize("second_time,second_host,diagnosis", [
-    ("2026-01-01T00:01:00Z", "alpha", "outside_time_window"),
-    ("2025-12-31T23:59:59Z", "alpha", "event_before_previous_step"),
-    ("2026-01-01T00:00:02Z", "beta", "entity_mismatch"),
-])
+@pytest.mark.parametrize(
+    "second_time,second_host,diagnosis",
+    [
+        ("2026-01-01T00:01:00Z", "alpha", "outside_time_window"),
+        ("2025-12-31T23:59:59Z", "alpha", "event_before_previous_step"),
+        ("2026-01-01T00:00:02Z", "beta", "entity_mismatch"),
+    ],
+)
 def test_incomplete_sequence_explains_the_gap(tmp_path, second_time, second_host, diagnosis):
     path = tmp_path / "events.jsonl"
-    _write_events(path,
-                  {"@timestamp": "2026-01-01T00:00:00Z", "host": "alpha", "kind": "start"},
-                  {"@timestamp": second_time, "host": second_host, "kind": "finish"})
+    _write_events(
+        path,
+        {"@timestamp": "2026-01-01T00:00:00Z", "host": "alpha", "kind": "start"},
+        {"@timestamp": second_time, "host": second_host, "kind": "finish"},
+    )
     events, stats = load_events(path)
-    scenario = _scenario(_step("kind", "start", "start"), _step("kind", "finish", "finish"),
-                         correlate_by=["host"], max_gap_seconds=5)
+    scenario = _scenario(
+        _step("kind", "start", "start"),
+        _step("kind", "finish", "finish"),
+        correlate_by=["host"],
+        max_gap_seconds=5,
+    )
 
     report = evaluate(scenario, events, ingest=stats)
 
@@ -189,8 +215,12 @@ def test_equal_time_cross_file_events_are_not_mistaken_for_ordered_chain(tmp_pat
     _write_events(start, {"@timestamp": "2026-01-01T00:00:00Z", "host": "alpha", "kind": "start"})
     _write_events(finish, {"@timestamp": "2026-01-01T00:00:00Z", "host": "alpha", "kind": "finish"})
     events, stats = load_events([start, finish])
-    scenario = _scenario(_step("kind", "start", "start"), _step("kind", "finish", "finish"),
-                         correlate_by=["host"], max_gap_seconds=5)
+    scenario = _scenario(
+        _step("kind", "start", "start"),
+        _step("kind", "finish", "finish"),
+        correlate_by=["host"],
+        max_gap_seconds=5,
+    )
 
     report = evaluate(scenario, events, ingest=stats)
 
@@ -203,8 +233,12 @@ def test_equal_time_events_for_different_entities_report_entity_mismatch(tmp_pat
     _write_events(start, {"@timestamp": "2026-01-01T00:00:00Z", "host": "alpha", "kind": "start"})
     _write_events(finish, {"@timestamp": "2026-01-01T00:00:00Z", "host": "beta", "kind": "finish"})
     events, stats = load_events([start, finish])
-    scenario = _scenario(_step("kind", "start", "start"), _step("kind", "finish", "finish"),
-                         correlate_by=["host"], max_gap_seconds=5)
+    scenario = _scenario(
+        _step("kind", "start", "start"),
+        _step("kind", "finish", "finish"),
+        correlate_by=["host"],
+        max_gap_seconds=5,
+    )
 
     report = evaluate(scenario, events, ingest=stats)
 
@@ -213,12 +247,15 @@ def test_equal_time_events_for_different_entities_report_entity_mismatch(tmp_pat
 
 def test_equal_time_events_in_same_file_follow_jsonl_line_order(tmp_path):
     path = tmp_path / "events.jsonl"
-    _write_events(path,
-                  {"@timestamp": "2026-01-01T00:00:00Z", "kind": "start"},
-                  {"@timestamp": "2026-01-01T00:00:00Z", "kind": "finish"})
+    _write_events(
+        path,
+        {"@timestamp": "2026-01-01T00:00:00Z", "kind": "start"},
+        {"@timestamp": "2026-01-01T00:00:00Z", "kind": "finish"},
+    )
     events, stats = load_events(path)
-    scenario = _scenario(_step("kind", "start", "start"), _step("kind", "finish", "finish"),
-                         max_gap_seconds=0)
+    scenario = _scenario(
+        _step("kind", "start", "start"), _step("kind", "finish", "finish"), max_gap_seconds=0
+    )
 
     report = evaluate(scenario, events, ingest=stats)
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+- Add `purpletrace compare --markdown` for a Markdown summary of the comparison,
+  suitable for pull request comments. It includes the summary, regressions,
+  improvements, changed steps, added and removed chains. `--markdown` and
+  `--json` are mutually exclusive; exit codes and JSON fields are unchanged.
+- Escape Markdown syntax and strip control characters from compared exercise,
+  chain and step values; step IDs are rendered as inline code.
+- Add GitHub Actions release workflow for `v*` tags: checks the tag against
+  `pyproject.toml`, builds the wheel and sdist, and uploads both to the release.
+- Format the repository with `ruff format`, clearing old files that failed
+  `ruff format --check .`.
+- Keep `__version__` in sync with `pyproject.toml` (0.6.0).
+
 ## 0.5.0
 
 - Add `purpletrace compare BASELINE CURRENT [--json]` to compare two JSON

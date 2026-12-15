@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .compare import compare_reports
 from .engine import InputError, evaluate, load_events, load_json, validate_scenario
-from .render import render_html, render_json, render_markdown
+from .render import render_compare_markdown, render_html, render_json, render_markdown
 
 
 def positive_int(value: str) -> int:
@@ -106,7 +106,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     compare.add_argument("baseline", type=Path, help="earlier JSON report")
     compare.add_argument("current", type=Path, help="new JSON report to compare")
-    compare.add_argument("--json", action="store_true", help="machine-readable output")
+    output = compare.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="machine-readable output")
+    output.add_argument(
+        "--markdown", action="store_true", help="Markdown summary for pull requests"
+    )
     return parser
 
 
@@ -116,6 +120,8 @@ def _compare(args) -> int:
     result = compare_reports(baseline, current)
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
+    elif args.markdown:
+        sys.stdout.write(render_compare_markdown(result))
     else:
         base = result["baseline"]
         cur = result["current"]
