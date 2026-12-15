@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Add `purpletrace compare BASELINE CURRENT [--json]` to compare two JSON
+  reports. It lists regressions, improvements, changed steps, added and removed
+  chains, and the ordered step coverage delta. Exit 0 without regressions, 1
+  with at least one regression, 2 for an invalid report.
+- Keep `__version__` in sync with `pyproject.toml` (0.5.0).
+
 ## 0.4.0
 
 - Add deterministic regression, security, CLI, renderer, and parser mutation tests with a Python-version CI matrix.
