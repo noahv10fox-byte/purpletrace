@@ -29,7 +29,8 @@ def test_scenario_schema_rejects_missing_matcher_values_and_oversized_regex():
     missing_value["chains"][0]["steps"][0]["where"]["field"] = {"op": "eq"}
     oversized_regex = json.loads(json.dumps(base))
     oversized_regex["chains"][0]["steps"][0]["where"]["field"] = {
-        "op": "regex", "value": "a" * 129,
+        "op": "regex",
+        "value": "a" * 129,
     }
 
     assert not validator.is_valid(missing_value)

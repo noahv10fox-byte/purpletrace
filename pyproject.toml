@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "purpletrace"
-version = "0.5.0"
+version = "0.6.0"
 description = "Evidence-based purple-team detection coverage analysis for authorized exercise telemetry"
 readme = "README.md"
 requires-python = ">=3.10"
