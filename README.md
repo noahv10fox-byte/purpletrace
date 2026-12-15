@@ -6,6 +6,8 @@ PurpleTrace takes a declared exercise scenario and normalized event records, the
 
 PurpleTrace is an offline analysis tool. It never launches attack simulations, connects to a SIEM, or changes a system. Use synthetic data or telemetry from exercises you are authorized to review.
 
+_Version: 0.5.0_
+
 ## Why it is useful
 
 - **Sequence-aware coverage:** evaluate multi-step chains rather than counting isolated event types.
@@ -69,7 +71,7 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: OWNER/purpletrace@v0.4.0
+  - uses: OWNER/purpletrace@v0.5.0
     id: purpletrace
     with:
       scenario: security/exercise.json
@@ -84,7 +86,7 @@ steps:
     run: echo "${{ steps.purpletrace.outputs.step-coverage }}"
 ```
 
-Replace `OWNER/purpletrace@v0.4.0` with the published repository and release tag. The action reference at the repository root is also exercised by [the synthetic example workflow](.github/workflows/purpletrace.yml). Pin the PurpleTrace reference to a full commit SHA in production workflows too.
+Replace `OWNER/purpletrace@v0.5.0` with the published repository and release tag. The action reference at the repository root is also exercised by [the synthetic example workflow](.github/workflows/purpletrace.yml). Pin the PurpleTrace reference to a full commit SHA in production workflows too.
 
 ## Inputs
 
@@ -175,6 +177,39 @@ The JSON report has stable `schema_version`, ordered and raw coverage metrics, c
 ```console
 purpletrace evaluate --scenario exercise.json --events replay.jsonl --format markdown --output artifacts/purpletrace.md --json-output artifacts/purpletrace.json --min-step-coverage 0.8
 ```
+
+## Comparing reports
+
+`purpletrace compare BASELINE CURRENT` compares two JSON reports from earlier
+runs. It lists regressions, improvements, changed steps, added and removed
+chains, and the ordered step coverage delta. Exit codes: `0` no regression,
+`1` at least one regression, `2` an invalid report.
+
+```console
+$ purpletrace evaluate --scenario examples/exercise.json --events examples/events.jsonl examples/alerts.jsonl --format json --output baseline.json
+$ purpletrace evaluate --scenario examples/exercise.json --events empty.jsonl --format json --output current.json
+$ purpletrace compare baseline.json current.json
+PurpleTrace compare
+Baseline: Windows credential access and persistence tabletop (synthetic data) (2 chains, 80.0% ordered coverage)
+Current:  Windows credential access and persistence tabletop (synthetic data) (2 chains, 0.0% ordered coverage)
+Coverage change: -80.0%
+Complete chains: 1 -> 0
+Regressions (2):
+  credential-to-persistence: detected -> missing (3 -> 0 of 3 steps); lost: alert, credential-access, persistence
+  suspicious-script: partial -> missing (1 -> 0 of 2 steps); lost: script-event
+Unchanged chains: 0
+Regressed: yes
+```
+
+`--json` prints the same data with `tool`, `schema_version: 1`, `baseline`,
+`current`, `coverage_delta`, `regressions`, `improvements`, `changed`, `added`,
+`removed`, `unchanged` and `regressed`.
+
+Limits: chains are matched by `id`. A regression is a lower chain status
+(`missing` < `partial` < `detected`) or fewer detected steps. A chain whose
+detected steps changed without a count or status change is listed under
+`changed` and does not fail the command. Reports must be PurpleTrace JSON with
+`schema_version: 1` and at most 8 MiB each.
 
 ## Project layout
 
